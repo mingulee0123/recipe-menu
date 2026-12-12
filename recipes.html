@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전체 레시피</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.bar input { max-width: 240px; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+details.rc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
+details.rc summary { cursor: pointer; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+details.rc summary .nm { font-weight: 600; }
+.src { font-size: 12px; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--mute); }
+.src.pub { background: var(--accent-bg); color: var(--accent); border-color: transparent; }
+.src.mine { background: #fff3d6; color: #8a5a00; border-color: transparent; }
+.ing { font-size: 13.5px; color: var(--mute); margin: 8px 0 4px; }
+.acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.acts button, .mybar button { font-size: 13px; padding: 4px 10px; }
+.mybar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; margin-bottom: 12px; }
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; width: min(560px, 94vw); padding: 16px; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.row { display: grid; grid-template-columns: 1fr 80px auto auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+.row label { font-size: 12.5px; white-space: nowrap; }
+.f { display: grid; gap: 4px; margin-bottom: 10px; }
+.f > span { font-size: 13px; font-weight: 600; }
+#eSteps { min-height: 96px; width: 100%; font: inherit; }
+#ePreview { font-size: 13px; }
+.err { color: #c0392b; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>전체 레시피</h1>
+    <p class="sub">메뉴 <span id="n">-</span>개의 1인분 재료와 조리 과정입니다. <a href="index.html">이번 주 추천으로 돌아가기</a></p>
+  </header>
+  <div class="mybar">
+    <button id="addBtn">+ 내 레시피 추가</button>
+    <button id="exportBtn">내 레시피 파일로 내보내기</button>
+    <button id="importBtn">파일에서 불러오기</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+    <span class="hint">내 레시피와 고친 레시피는 이 브라우저에만 저장됩니다. 다른 기기로 옮기거나 백업할 때는 파일로 내보내 주세요.</span>
+  </div>
+  <div class="bar">
+    <input type="text" id="q" placeholder="메뉴 이름 검색" aria-label="메뉴 이름 검색">
+    <button class="chip" data-f="all" aria-pressed="true">전체</button>
+    <button class="chip" data-f="mine" aria-pressed="false">내 레시피</button>
+    <button class="chip" data-f="pub" aria-pressed="false">공공 레시피</button>
+    <button class="chip" data-f="ai" aria-pressed="false">Claude 작성(확인 전)</button>
+    <button class="chip" data-f="ok" aria-pressed="false">확인 완료</button>
+    <button class="chip" data-f="main" aria-pressed="false">메인</button>
+    <button class="chip" data-f="side" aria-pressed="false">반찬</button>
+    <span class="hint" id="cnt"></span>
+  </div>
+  <div id="list"></div>
+</main>
+
+<dialog id="ed">
+  <form method="dialog" id="edForm">
+    <h2 id="edTitle" style="margin-top:0">내 레시피 추가</h2>
+    <label class="f"><span>메뉴 이름</span><input type="text" id="eName" maxlength="30" required></label>
+    <label class="f"><span>구분</span><select id="eType"><option>메인</option><option>반찬</option></select></label>
+    <div class="f"><span>1인분 재료</span>
+      <p class="hint" style="margin:0">재료 이름을 입력하면 가격 자료가 있는 재료가 목록으로 나옵니다. 목록에 있는 재료라야 재료비가 계산됩니다. 간장·소금처럼 조금 쓰는 양념은 "양념"에 체크하세요(재료비에서 뺌).</p>
+      <div id="eRows"></div>
+      <button type="button" id="eAddRow">+ 재료 한 줄 추가</button>
+    </div>
+    <label class="f"><span>조리 시간(분)</span><input type="number" id="eMin" min="0" max="240" style="max-width:100px"></label>
+    <label class="f"><span>조리 과정 (한 줄에 한 단계)</span><textarea id="eSteps"></textarea></label>
+    <p id="ePreview"></p>
+    <p id="eErr" class="err"></p>
+    <div class="acts">
+      <button type="button" id="eSave">저장</button>
+      <button type="button" id="eCancel">취소</button>
+    </div>
+  </form>
+</dialog>
+<datalist id="priced"></datalist>
+
+<script src="my.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = (n) => (n == null ? '-' : `${n > 0 ? '+' : ''}${n.toFixed(1)}%`);
+let W = null, M = [], f = 'all', editing = null; // editing = { mode: 'add' | 'edit', name }
+
+function srcOf(m) {
+  const s = m.cook?.src || '';
+  if (m.mine) return { cls: 'mine', label: m.mine === 'edited' ? '내가 고친 레시피' : '내 레시피' };
+  if (/공공/.test(s)) return { cls: 'pub', label: '공공 레시피' };
+  if (/확인 완료/.test(s)) return { cls: 'pub', label: '✓ 운영자 확인 완료' };
+  return { cls: '', label: 'Claude 작성 · 확인 전' };
+}
+function match(m) {
+  const s = m.cook?.src || '';
+  return f === 'all' || (f === 'mine' && m.mine) || (f === 'pub' && !m.mine && /공공/.test(s)) || (f === 'ai' && !m.mine && /확인 전/.test(s))
+    || (f === 'ok' && !m.mine && /확인 완료/.test(s)) || (f === 'main' && m.type === '메인') || (f === 'side' && m.type === '반찬');
+}
+function refresh() {
+  myApply(W);
+  M = [...W.menus].sort((a, b) => (!!b.mine - !!a.mine) || (a.type === b.type ? a.name.localeCompare(b.name, 'ko') : a.type === '메인' ? -1 : 1));
+  $('n').textContent = M.length; draw();
+}
+function draw() {
+  const q = $('q').value.trim();
+  const rows = M.filter((m) => (!q || m.name.includes(q)) && match(m));
+  $('cnt').textContent = `${rows.length}개`;
+  $('list').innerHTML = rows.map((m) => {
+    const c = m.cook || {}, s = srcOf(m);
+    const ing = m.items.filter((i) => i.kind !== 'B').map((i) => `${esc(i.name)} ${i.g}g${i.kind === 'X' ? '(가격 없음)' : ''}`).join(', ');
+    const sea = m.items.filter((i) => i.kind === 'B').map((i) => `${esc(i.name)} ${i.g}g`).join(', ');
+    const cost = m.mine ? `<p class="hint">1인분 재료비 ${m.before.toLocaleString('ko-KR')}원 → ${m.after.toLocaleString('ko-KR')}원 (${pct(m.change)})${m.ranked ? ' · 이번 주 순위에 들어감' : ' · 가격 없는 재료가 많아 순위에서 빠짐'}</p>` : '';
+    const acts = m.mine === 'added'
+      ? `<button data-edit="${esc(m.name)}">수정</button><button data-del="${esc(m.name)}">삭제</button>`
+      : m.mine === 'edited' ? `<button data-edit="${esc(m.name)}">수정</button><button data-reset="${esc(m.name)}">원래대로</button>`
+        : `<button data-edit="${esc(m.name)}">내 방식으로 고치기</button>`;
+    return `<details class="rc"><summary><span class="nm">${esc(m.name)}</span><span class="badge ${m.type === '반찬' ? 'side' : ''}">${m.type}</span><span class="src ${s.cls}">${s.label}</span>${c.min ? `<span class="hint">약 ${c.min}분</span>` : ''}</summary>
+      <p class="ing"><b>재료</b> ${ing}${sea ? ` · <b>양념</b> ${sea}` : ''}</p>${cost}
+      ${s.cls === 'pub' && /공공/.test(c.src) ? `<p class="hint">${esc(c.src)}${c.extra?.length ? ` · 이 레시피에만 있는 재료: ${c.extra.map(esc).join(', ')}` : ''}</p>` : ''}
+      <ol class="steps">${(c.steps || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol><div class="acts">${acts}</div></details>`;
+  }).join('');
+}
+
+// ── 편집 창 ──
+function addRow(i = { name: '', g: '', kind: 'I' }) {
+  const d = document.createElement('div'); d.className = 'row';
+  d.innerHTML = `<input type="text" list="priced" maxlength="30" placeholder="재료 이름" aria-label="재료 이름"><input type="number" min="1" max="3000" placeholder="g" aria-label="1인분 g">
+    <label><input type="checkbox"> 양념</label><button type="button" aria-label="이 줄 지우기">✕</button>`;
+  const [n, g, b] = d.querySelectorAll('input');
+  n.value = i.name; g.value = i.g; b.checked = i.kind === 'B';
+  d.querySelector('button').addEventListener('click', () => { d.remove(); preview(); });
+  for (const x of [n, g, b]) x.addEventListener('input', preview);
+  $('eRows').append(d);
+}
+function readForm() {
+  return {
+    name: $('eName').value, type: $('eType').value,
+    items: [...$('eRows').children].map((r) => { const [n, g, b] = r.querySelectorAll('input'); return { name: n.value, g: g.value, kind: b.checked ? 'B' : 'I' }; }),
+    cook: { min: $('eMin').value, steps: $('eSteps').value.split('\n') },
+  };
+}
+function preview() {
+  const m = myClean(readForm());
+  if (!m) { $('ePreview').textContent = ''; return; }
+  const c = myCost(W, m);
+  const miss = m.items.filter((i) => i.kind !== 'B' && !myPriceKey(W, i.name)).map((i) => i.name);
+  $('ePreview').innerHTML = `1인분 재료비 <b>${c.before.toLocaleString('ko-KR')}원 → ${c.after.toLocaleString('ko-KR')}원 (${pct(c.change)})</b>`
+    + (miss.length ? `<br><span class="hint">가격 자료가 없는 재료: ${miss.map(esc).join(', ')}${c.ranked ? '' : ' → 무게의 20% 이상이라 이번 주 순위에서는 빠집니다'}</span>` : '');
+}
+function openEditor(mode, name) {
+  editing = { mode, name };
+  const m = name ? W.menus.find((x) => x.name === name) : null;
+  $('edTitle').textContent = mode === 'add' ? '내 레시피 추가' : m?.mine === 'added' ? '내 레시피 수정' : `"${name}" 내 방식으로 고치기`;
+  $('eName').value = m?.name || ''; $('eName').disabled = mode === 'edit' && m?.mine !== 'added';
+  $('eType').value = m?.type || '메인';
+  $('eRows').innerHTML = '';
+  (m ? m.items : [{ name: '', g: '', kind: 'I' }, { name: '', g: '', kind: 'I' }]).forEach((i) => addRow({ name: i.name, g: i.g, kind: i.kind === 'B' ? 'B' : 'I' }));
+  $('eMin').value = m?.cook?.min || ''; $('eSteps').value = (m?.cook?.steps || []).join('\n');
+  $('eErr').textContent = ''; preview();
+  $('ed').showModal();
+}
+function save() {
+  const m = myClean(readForm());
+  if (!m) { $('eErr').textContent = '메뉴 이름과 재료(이름과 g)를 하나 이상 입력해 주세요.'; return; }
+  const d = myLoad();
+  const isBase = W.base.some((x) => x.name === editing.name);
+  if (editing.mode === 'edit' && isBase) {
+    d.edited[editing.name] = { ...m, name: editing.name };
+  } else {
+    if (W.base.some((x) => x.name === m.name) || d.added.some((x) => x.name === m.name && x.name !== editing.name)) { $('eErr').textContent = '같은 이름의 메뉴가 이미 있습니다. 다른 이름을 써 주세요.'; return; }
+    d.added = d.added.filter((x) => x.name !== editing.name);
+    d.added.push(m);
+  }
+  if (!mySave(d)) { $('eErr').textContent = '이 브라우저에서는 저장할 수 없습니다(사생활 보호 모드 등).'; return; }
+  $('ed').close(); refresh();
+}
+
+// ── 내보내기·불러오기 ──
+function exportMine() {
+  const d = myLoad();
+  if (!d.added.length && !Object.keys(d.edited).length) { alert('아직 저장한 내 레시피가 없습니다.'); return; }
+  const blob = new Blob([JSON.stringify({ app: 'recipe-menu', version: 1, ...d }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-recipes.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+async function importMine(file) {
+  try {
+    const o = JSON.parse(await file.text());
+    if (o?.app !== 'recipe-menu') throw new Error('형식');
+    const cur = myLoad();
+    const added = (Array.isArray(o.added) ? o.added : []).map(myClean).filter((m) => m && !W.base.some((x) => x.name === m.name));
+    const edited = {}; for (const [k, v] of Object.entries(o.edited || {})) { const c = myClean({ ...v, name: k }); if (c && W.base.some((x) => x.name === k)) edited[k] = c; }
+    const merged = { added: [...cur.added.filter((x) => !added.some((y) => y.name === x.name)), ...added], edited: { ...cur.edited, ...edited } };
+    if (!mySave(merged)) throw new Error('저장');
+    alert(`불러왔습니다: 새 레시피 ${added.length}개, 고친 레시피 ${Object.keys(edited).length}개`); refresh();
+  } catch (e) { alert('이 파일은 불러올 수 없습니다. "내 레시피 파일로 내보내기"로 만든 파일인지 확인해 주세요.'); }
+}
+
+fetch('data/week.json', { cache: 'no-store' }).then((r) => r.json()).then((w) => {
+  W = w;
+  $('priced').innerHTML = Object.keys(W.prices).sort((a, b) => a.localeCompare(b, 'ko')).map((n) => `<option value="${esc(n)}">`).join('');
+  refresh();
+});
+$('q').addEventListener('input', draw);
+for (const b of document.querySelectorAll('.chip')) b.addEventListener('click', () => { f = b.dataset.f; for (const x of document.querySelectorAll('.chip')) x.setAttribute('aria-pressed', String(x === b)); draw(); });
+$('list').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.edit) openEditor('edit', b.dataset.edit);
+  if (b.dataset.del && confirm(`"${b.dataset.del}"을(를) 삭제할까요? 되돌릴 수 없습니다.`)) { const d = myLoad(); d.added = d.added.filter((x) => x.name !== b.dataset.del); mySave(d); refresh(); }
+  if (b.dataset.reset && confirm(`"${b.dataset.reset}"을(를) 원래 레시피로 되돌릴까요?`)) { const d = myLoad(); delete d.edited[b.dataset.reset]; mySave(d); refresh(); }
+});
+$('addBtn').addEventListener('click', () => openEditor('add'));
+$('eAddRow').addEventListener('click', () => addRow());
+$('eSave').addEventListener('click', save);
+$('eCancel').addEventListener('click', () => $('ed').close());
+for (const id of ['eName', 'eType']) $(id).addEventListener('input', preview);
+$('exportBtn').addEventListener('click', exportMine);
+$('importBtn').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', (e) => { if (e.target.files[0]) importMine(e.target.files[0]); e.target.value = ''; });
+</script>
+</body>
+</html>

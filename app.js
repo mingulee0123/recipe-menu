@@ -71,7 +71,7 @@ function renderIngredients(tags, o) {
 function card(m, type) {
   const downs = m.items.filter((i) => i.kind !== 'B').map((i) => ({ i, d: dropOf(i.name) })).filter((x) => x.d && x.d.change < 0).sort((a, b) => a.d.change - b.d.change).slice(0, 2).map((x) => x.i.name.replace(/\(.*\)/, ''));
   return `<button class="pick" data-menu="${esc(m.name)}" aria-expanded="false"><span class="badge ${type === '반찬' ? 'side' : ''}">${type}</span>
-    <p class="name">${esc(m.name)}</p><p class="pct">${pct(m.change)}</p><p class="why">${downs.length ? `${downs.join('·')} 값이 내림` : '여러 재료가 조금씩 내림'}</p></button>`;
+    <p class="name">${esc(m.name)}${m.mine ? ' <span class="hint">(내 레시피)</span>' : ''}</p><p class="pct">${pct(m.change)}</p><p class="why">${downs.length ? `${downs.join('·')} 값이 내림` : '여러 재료가 조금씩 내림'}</p></button>`;
 }
 function renderPicks() {
   const list = [picks.main && { m: picks.main, t: '메인' }, ...picks.sides.map((m) => ({ m, t: '반찬' }))].filter(Boolean);
@@ -92,13 +92,19 @@ function showDetail(btn) {
   const m = W.menus.find((x) => x.name === btn.dataset.menu);
   const rows = m.items.map((i) => {
     const d = i.kind === 'B' ? null : dropOf(i.name);
-    const kind = i.kind === 'B' ? '기본 양념(재료비 제외)' : i.kind === 'K' ? '신선식품' : '공산품';
+    const kind = i.kind === 'B' ? '기본 양념(재료비 제외)' : i.kind === 'K' ? '신선식품' : i.kind === 'X' ? '가격 자료 없음' : '공산품';
     return `<tr><td>${esc(i.name)}</td><td class="num">${i.g}g</td><td>${kind}</td><td class="num">${d ? `<span class="${d.change < 0 ? 'down' : 'up'}">${pct(d.change)}</span>` : '-'}</td></tr>`;
   }).join('');
-  const src = m.items.some((i) => /공공/.test(i.src)) ? `재료 비율: 공공 레시피 ${esc(m.recipe)}` : '분량: 직접 작성(1인분)';
+  const src = m.mine ? '분량: 내 레시피' : m.items.some((i) => /공공/.test(i.src)) ? `재료 비율: 공공 레시피 ${esc(m.recipe)}` : '분량: 직접 작성(1인분)';
   $('detail').innerHTML = `<div class="box"><h3>${esc(m.name)} 1인분 재료</h3>
     <p class="hint">1인분 재료비 ${won(m.before)} → ${won(m.after)} (${pct(m.change)}) · ${src}</p>
-    <div class="scroll"><table><tr><th>재료</th><th class="num">양</th><th>구분</th><th class="num">재료 가격 변화</th></tr>${rows}</table></div></div>`;
+    <div class="scroll"><table><tr><th>재료</th><th class="num">양</th><th>구분</th><th class="num">재료 가격 변화</th></tr>${rows}</table></div>${cookHtml(m.cook)}</div>`;
+}
+// 조리 과정: 공공 레시피면 원래 인분 기준이라 우리 재료와 다를 수 있음을 함께 알린다
+function cookHtml(c) {
+  if (!c || !c.steps?.length) return '<h3 class="cook">조리 과정</h3><p class="hint">아직 조리 과정이 없습니다.</p>';
+  const extra = c.extra?.length ? `<p class="hint">이 레시피에는 위 재료 목록에 없는 재료도 나옵니다: ${c.extra.map(esc).join(', ')}. 없으면 빼고 만들어도 됩니다.</p>` : '';
+  return `<h3 class="cook">조리 과정 <span class="hint">${c.min ? `약 ${c.min}분 · ` : ''}${esc(c.src)}</span></h3>${extra}<ol class="steps">${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`;
 }
 function renderRanks(pool) {
   const li = (m) => `<li><button data-swap="${esc(m.name)}">${esc(m.name)}</button> <span class="${m.change < 0 ? 'down' : 'up'}">${pct(m.change)}</span></li>`;
@@ -151,6 +157,7 @@ async function start() {
     $('period').textContent = '가격 자료를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.';
     return;
   }
+  myApply(W); // 이 브라우저에 저장된 내 레시피를 합친다(my.js)
   $('menuCount').textContent = W.menus.length;
   const [a, b] = W.fresh.thisWeek.split('~'), [c, d] = W.fresh.lastWeek.split('~');
   $('period').textContent = `신선식품 ${day(a)}~${day(b)} vs ${day(c)}~${day(d)} (KAMIS 주간 평균) · 공산품 ${day(W.goods.last)} vs ${day(W.goods.prev)} 조사 (참가격)`;
