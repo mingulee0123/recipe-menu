@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이번 주 재료비 내린 메뉴</title>
+<meta name="description" content="공공 가격 자료로 자취생 인기 메뉴의 1인분 재료비를 계산해, 지난주보다 많이 내린 메인 1개와 반찬 2개를 추천합니다.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>이번 주 재료비 내린 메뉴</h1>
+    <p class="sub">공공 가격 자료로 자취생 인기 메뉴 <span id="menuCount">-</span>개의 1인분 재료비를 계산해, 지난주보다 많이 내린 메인 1개와 반찬 2개를 추천합니다.</p>
+    <p class="period" id="period">가격 자료를 불러오는 중…</p>
+  </header>
+
+  <section class="card" aria-labelledby="optTitle">
+    <h2 id="optTitle">빼고 싶은 음식</h2>
+    <fieldset>
+      <legend>식단</legend>
+      <label><input type="checkbox" name="diet" value="vegetarian"> 채식 (고기·생선 모두 제외)</label>
+      <label><input type="checkbox" name="diet" value="nomeat"> 고기 없이</label>
+      <label><input type="checkbox" name="diet" value="noseafood"> 해산물 없이</label>
+    </fieldset>
+    <fieldset>
+      <legend>알레르기 <span class="hint">식약처 알레르기 유발물질 표시 대상 중 메뉴에 들어가는 것</span></legend>
+      <div class="grid">
+        <label><input type="checkbox" name="allergy" value="egg"> 알류(계란)</label>
+        <label><input type="checkbox" name="allergy" value="milk"> 우유</label>
+        <label><input type="checkbox" name="allergy" value="wheat"> 밀</label>
+        <label><input type="checkbox" name="allergy" value="soy"> 대두</label>
+        <label><input type="checkbox" name="allergy" value="pork"> 돼지고기</label>
+        <label><input type="checkbox" name="allergy" value="beef"> 쇠고기</label>
+        <label><input type="checkbox" name="allergy" value="chicken"> 닭고기</label>
+        <label><input type="checkbox" name="allergy" value="mackerel"> 고등어</label>
+        <label><input type="checkbox" name="allergy" value="shrimp"> 새우</label>
+        <label><input type="checkbox" name="allergy" value="squid"> 오징어</label>
+        <label><input type="checkbox" name="allergy" value="shellfish"> 조개류(바지락·굴)</label>
+        <label><input type="checkbox" name="allergy" value="tomato"> 토마토</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>기타</legend>
+      <input type="text" id="other" placeholder="가지, 버섯" aria-label="기타로 뺄 재료, 쉼표로 구분">
+      <p class="hint">재료 이름에 이 단어가 들어간 메뉴를 뺍니다. 쉼표로 여러 개를 적을 수 있어요.</p>
+    </fieldset>
+    <div class="actions">
+      <button id="run" class="primary">실행하기</button>
+      <span class="hint">고른 조건은 이 브라우저에만 저장됩니다.</span>
+    </div>
+    <p class="warn">간장·된장 같은 기본 양념과 가공식품에도 밀·대두·계란 등이 들어 있을 수 있습니다. 알레르기가 있으면 제품 성분표를 꼭 확인하세요.</p>
+  </section>
+
+  <div id="result" hidden>
+    <section class="card" aria-labelledby="t1">
+      <h2 id="t1">1. 가격이 내린 재료</h2>
+      <div class="scroll"><table id="ingTable"></table></div>
+    </section>
+
+    <section class="card" aria-labelledby="t2">
+      <h2 id="t2">2. 이번 주 추천 메뉴 <span class="hint">메뉴 전체 1인분 재료비 기준 (밥·기본 양념 제외)</span></h2>
+      <p class="hint" id="excludedNote"></p>
+      <div id="picks" class="picks"></div>
+      <div id="detail"></div>
+    </section>
+
+    <section class="card" aria-labelledby="t3">
+      <h2 id="t3">3. 장보기 목록 <span class="hint" id="cartTotal"></span></h2>
+      <p class="hint">추천 메뉴 3개를 1인분씩 만들 때, 실제로 파는 단위로 올려 계산했습니다.</p>
+      <div class="scroll"><table id="cartTable"></table></div>
+    </section>
+
+    <section class="card" aria-labelledby="t4">
+      <h2 id="t4">4. 전체 메뉴 순위</h2>
+      <p class="hint">메뉴를 누르면 추천 메뉴를 그것으로 바꿉니다.</p>
+      <div class="ranks">
+        <div><h3>메인</h3><ol id="rankMain"></ol></div>
+        <div><h3>반찬</h3><ol id="rankSide"></ol></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <p>출처: 한국농수산식품유통공사 KAMIS(신선식품 전국 주간 평균 소매가격), 한국소비자원 참가격(공산품 전국 매장 평균, 2주마다 조사), 농림수산식품교육문화정보원 레시피 DB(재료 비율), 만개의레시피 '자취' 검색(메뉴 선정). 1인분 분량은 일부 메뉴만 공공 레시피 비율을 따르고 나머지는 직접 작성했습니다.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
