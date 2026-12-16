@@ -64,7 +64,7 @@ function buildCart(menus) {
 // ── 그리기 ──
 function renderIngredients(tags, o) {
   const rows = W.ingredients.filter((x) => x.change < 0 && !(W.tags[x.name] || []).some((t) => tags.has(t)) && !o.other.some((w) => x.name.includes(w)));
-  $('ingTable').innerHTML = `<tr><th>재료</th><th>단위</th><th class="num">지난주</th><th class="num">이번 주</th><th class="num">변화</th><th>출처</th></tr>` +
+  $('ingTable').innerHTML = `<tr><th>재료</th><th>단위</th><th class="num">이전</th><th class="num">최근</th><th class="num">변화</th><th>출처</th></tr>` +
     (rows.length ? rows.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.unit)}</td><td class="num">${won(x.last)}</td><td class="num">${won(x.now)}</td><td class="num down">${pct(x.change)}</td><td>${x.source}</td></tr>`).join('')
       : '<tr><td colspan="6">이번 주에 값이 내린 재료가 없습니다.</td></tr>');
 }
